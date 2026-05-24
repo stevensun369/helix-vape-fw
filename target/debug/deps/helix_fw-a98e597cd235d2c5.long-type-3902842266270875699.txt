@@ -1,0 +1,1 @@
+&mut I: embedded_hal_compat::embedded_hal::blocking::i2c::WriteIter

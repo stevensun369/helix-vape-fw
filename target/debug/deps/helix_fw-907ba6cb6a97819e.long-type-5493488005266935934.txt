@@ -1,0 +1,1 @@
+Ads1x1x<embedded_hal_compat::Reverse<&mut I>, Ads1015, Resolution12Bit, ads1x1x::mode::OneShot>

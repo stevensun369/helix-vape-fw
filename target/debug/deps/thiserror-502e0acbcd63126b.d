@@ -1,0 +1,14 @@
+/home/sunshine/coding/school/microarch/helix_fw/target/debug/deps/thiserror-502e0acbcd63126b.d: /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/lib.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/aserror.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/display.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/var.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/private.rs /home/sunshine/coding/school/microarch/helix_fw/target/debug/build/thiserror-57635e90bfc295dd/out/private.rs
+
+/home/sunshine/coding/school/microarch/helix_fw/target/debug/deps/libthiserror-502e0acbcd63126b.rlib: /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/lib.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/aserror.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/display.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/var.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/private.rs /home/sunshine/coding/school/microarch/helix_fw/target/debug/build/thiserror-57635e90bfc295dd/out/private.rs
+
+/home/sunshine/coding/school/microarch/helix_fw/target/debug/deps/libthiserror-502e0acbcd63126b.rmeta: /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/lib.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/aserror.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/display.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/var.rs /home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/private.rs /home/sunshine/coding/school/microarch/helix_fw/target/debug/build/thiserror-57635e90bfc295dd/out/private.rs
+
+/home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/lib.rs:
+/home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/aserror.rs:
+/home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/display.rs:
+/home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/var.rs:
+/home/sunshine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/private.rs:
+/home/sunshine/coding/school/microarch/helix_fw/target/debug/build/thiserror-57635e90bfc295dd/out/private.rs:
+
+# env-dep:OUT_DIR=/home/sunshine/coding/school/microarch/helix_fw/target/debug/build/thiserror-57635e90bfc295dd/out

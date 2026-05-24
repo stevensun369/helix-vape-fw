@@ -1,0 +1,7 @@
+# helix-fw — Standard Rust Formatting Configuration
+# This file ensures that Zed and other editors use the exact same style.
+
+edition = "2024"
+newline_style = "Unix"
+use_field_init_shorthand = true
+use_try_shorthand = true

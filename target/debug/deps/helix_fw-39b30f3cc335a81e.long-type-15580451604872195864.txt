@@ -1,0 +1,1 @@
+embassy_embedded_hal::shared_bus::blocking::i2c::I2cDevice<'_, M, BUS>

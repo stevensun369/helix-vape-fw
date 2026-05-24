@@ -1,0 +1,57 @@
+[package]
+name = "helix-fw"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+embassy-executor     = { version = "0.6", features = ["task-arena-size-65536"] }
+embassy-time         = { version = "0.3", features = ["std", "generic-queue-8"] }
+embassy-sync         = { version = "0.6" }
+embassy-embedded-hal = { version = "0.2" }
+embedded-hal         = { version = "1.0" }
+embedded-hal-async   = { version = "1.0" }
+embedded-hal-compat  = { version = "0.13" }
+embedded-graphics    = { version = "0.8" }
+ssd1306              = { version = "0.9" }
+ads1x1x              = { version = "0.3" }
+pid                  = { version = "4.0" }
+heapless             = { version = "0.8" }
+log                  = "0.4"
+
+[features]
+default = []
+# Manual defmt feature to resolve compiler warnings
+defmt = ["dep:defmt", "dep:defmt-rtt", "dep:panic-probe"]
+stm32 = ["dep:embassy-stm32", "defmt"]
+esp32c6 = ["dep:esp-hal", "dep:esp-hal-embassy", "dep:esp-storage", "defmt"]
+
+[dependencies.defmt]
+version = "0.3"
+optional = true
+
+[dependencies.defmt-rtt]
+version = "0.4"
+optional = true
+
+[dependencies.panic-probe]
+version = "0.3"
+optional = true
+
+[dependencies.embassy-stm32]
+version = "0.1"
+optional = true
+features = ["stm32u545re", "time-driver-any", "unstable-pac", "exti"]
+
+[dependencies.esp-hal]
+version = "0.18"
+optional = true
+features = ["esp32c6", "async"]
+
+[dependencies.esp-hal-embassy]
+version = "0.1"
+optional = true
+features = ["esp32c6"]
+
+[dependencies.esp-storage]
+version = "0.3"
+optional = true
