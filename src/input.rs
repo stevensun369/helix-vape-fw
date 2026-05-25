@@ -1,277 +1,421 @@
 //! Menu system logic and navigation state machine.
-//!
-//! ### 📘 Physical Context:
-//! This module handles the "Human-Machine Interface." It determines what the
-//! device should do when buttons are pressed. It uses a purely mathematical
-//! approach: `(Current_Screen + Button_Click) = New_Screen`.
-//!
-//! Key Logic:
-//! 1. **Wattage Mapping:** The same "SET WATTS" screen handles both Power mode
-//!    and the TC power ceiling, reducing menu clutter.
-//! 2. **Coil Detection:** Transitions to `NewCoilDetected` when a valid coil
-//!    is found after a `NoCoil` fault.
-//! 3. **Button Logic:**
-//!    - K1/K2: Adjustment / "NO"
-//!    - K3: Back / "YES"
-//!    - K4: Next / "YES"
 
 use crate::config;
-use crate::types::{ButtonEvent, CoilMaterial, DeviceConfig, MenuItem, UiState};
+use crate::state::PROBE_REQUEST;
+use crate::types::{CoilMaterial, DeviceConfig, DeviceState, MenuItem, UiState, UserEvent};
+use embassy_time::Instant;
 
-/// The UI transition engine.
-///
-/// Physical Mapping:
-/// - `state`: The current screen the user is looking at.
-/// - `event`: The button that was clicked or held.
-/// - `config`: The RAM settings that we want to change.
-///
-/// Returns: The new screen state to display.
-pub fn transition(state: UiState, event: ButtonEvent, config: &mut DeviceConfig) -> UiState {
-    // If the device is locked, ignore ALL buttons except those handled by fire_task
-    if config.is_locked {
-        return UiState::Idle;
-    }
+/// Checks if firing is physically and logically allowed based on the current state.
+pub fn can_fire(state: &DeviceState) -> bool {
+    state.fault.is_none()
+        && state.r_cold_ohm > 0.01
+        && state.ui != UiState::Locked
+        && state.ui != UiState::NewCoilDetected
+        && state.ui != UiState::Measuring
+        && state.ui != UiState::NoCoil
+}
 
-    match state {
-        // --- 🏠 IDLE (HOME) SCREEN ---
-        // Shows current power/temp.
-        // Logic: Up/Down clicks adjust wattage directly for convenience.
-        UiState::Idle => match event {
-            ButtonEvent::MinusShort => {
-                config.target_watts =
-                    (config.target_watts - config::WATTS_STEP).max(config::VOUT_MIN_V);
-                UiState::Idle
-            }
-            ButtonEvent::PlusShort => {
-                config.target_watts =
-                    (config.target_watts + config::WATTS_STEP).min(config::POWER_MAX_W);
-                UiState::Idle
-            }
-            // Entering the settings menu requires a long hold of [>] (600ms).
-            ButtonEvent::SelectLong => UiState::Menu(MenuItem::WattControl),
-            _ => UiState::Idle,
-        },
-
-        // --- ❓ NEW COIL PROMPT ---
-        // Displayed when a new atomizer is detected.
-        // K1/K2 (Left) are "NO", K3/K4 (Right) are "YES".
-        UiState::NewCoilDetected => match event {
-            ButtonEvent::MinusShort | ButtonEvent::PlusShort => {
-                // User said "NO" (Same coil, just reconnected)
-                UiState::Idle
-            }
-            ButtonEvent::BackShort | ButtonEvent::SelectShort | ButtonEvent::SelectLong => {
-                // User said "YES" (New coil, trigger a probe or calibration)
-                // Returning Idle for now; input_task handles the physical PROBE_REQUEST signal.
-                UiState::Idle
-            }
-        },
-
-        // --- 📊 PUFF SUMMARY ---
-        // Shows puff duration and peak temp. Any button returns home.
-        UiState::PuffSummary => UiState::Idle,
-
-        // --- ⚙️ MENU SYSTEM ---
-        UiState::Menu(item) => match event {
-            // Button [<] always escapes back to the status screen.
-            ButtonEvent::BackShort => UiState::Idle,
-
-            // Button [>] cycles forward through the settings list.
-            ButtonEvent::SelectShort => {
-                let next_item = match item {
-                    MenuItem::WattControl => MenuItem::MaterialSelect,
-                    MenuItem::MaterialSelect => {
-                        // Skip TC settings if the user is in simple Wattage mode.
-                        if config.material.is_tc() {
-                            MenuItem::TcTemp
-                        } else {
-                            MenuItem::WattControl // Loop back to start
-                        }
-                    }
-                    MenuItem::TcTemp => MenuItem::WattControl, // Loop back
-                };
-                UiState::Menu(next_item)
-            }
-
-            // Buttons [-] and [+] adjust the numerical value on the screen.
-            ButtonEvent::MinusShort | ButtonEvent::PlusShort => {
-                let delta = if event == ButtonEvent::PlusShort {
-                    1.0
-                } else {
-                    -1.0
-                };
-                match item {
-                    MenuItem::WattControl => {
-                        // This screen handles both Target Watts AND TC Power Ceiling!
-                        config.target_watts = (config.target_watts + delta * config::WATTS_STEP)
-                            .clamp(config::VOUT_MIN_V, config::POWER_MAX_W);
-                    }
-                    MenuItem::MaterialSelect => {
-                        // Loop through wire types: Off -> SS -> Ni -> Ti -> Off
-                        config.material = match config.material {
-                            CoilMaterial::Off => {
-                                if delta > 0.0 {
-                                    CoilMaterial::SS316L
-                                } else {
-                                    CoilMaterial::Titanium
-                                }
-                            }
-                            CoilMaterial::SS316L => {
-                                if delta > 0.0 {
-                                    CoilMaterial::Ni200
-                                } else {
-                                    CoilMaterial::Off
-                                }
-                            }
-                            CoilMaterial::Ni200 => {
-                                if delta > 0.0 {
-                                    CoilMaterial::Titanium
-                                } else {
-                                    CoilMaterial::SS316L
-                                }
-                            }
-                            CoilMaterial::Titanium => {
-                                if delta > 0.0 {
-                                    CoilMaterial::Off
-                                } else {
-                                    CoilMaterial::Ni200
-                                }
-                            }
-                        };
-                    }
-                    MenuItem::TcTemp => {
-                        config.target_temp_c =
-                            (config.target_temp_c + delta * 5.0).clamp(100.0, 315.0);
-                    }
-                }
-                UiState::Menu(item) // Stay on the current screen
-            }
-            _ => UiState::Menu(item),
-        },
+/// Logic for the 5-click sequence.
+pub fn process_click(last_click: Instant, now: Instant, current_count: u8) -> (u8, bool) {
+    if now.duration_since(last_click).as_millis() < 500 {
+        let new_count = current_count + 1;
+        (new_count, new_count >= 5)
+    } else {
+        (1, false)
     }
 }
 
-#[cfg(test)]
+/// Evaluates raw pin states and returns a UserEvent if a gesture is completed.
+pub fn evaluate_buttons(
+    m: bool,
+    p: bool,
+    b: bool,
+    s: bool,
+    now: Instant,
+    select_pressed_at: &mut Option<Instant>,
+    was_pressed: &mut bool,
+) -> Option<UserEvent> {
+    if *was_pressed {
+        if !m && !p && !b && !s {
+            *was_pressed = false;
+        }
+        return None;
+    }
+    if m {
+        *was_pressed = true;
+        return Some(UserEvent::MinusShort);
+    }
+    if p {
+        *was_pressed = true;
+        return Some(UserEvent::PlusShort);
+    }
+    if b {
+        *was_pressed = true;
+        return Some(UserEvent::BackShort);
+    }
+
+    if s {
+        if select_pressed_at.is_none() {
+            *select_pressed_at = Some(now);
+        }
+        if now.duration_since(select_pressed_at.unwrap()).as_millis() > config::LONG_PRESS_MS {
+            *select_pressed_at = None;
+            *was_pressed = true;
+            return Some(UserEvent::SelectLong);
+        }
+    } else if let Some(_) = select_pressed_at {
+        *select_pressed_at = None;
+        *was_pressed = true;
+        return Some(UserEvent::SelectShort);
+    }
+    None
+}
+
+pub fn apply_system_effects(event: &UserEvent, state: &mut DeviceState, now: Instant) {
+    state.last_activity = now;
+    if state.ui == UiState::NewCoilDetected
+        && (*event == UserEvent::BackShort
+            || *event == UserEvent::SelectShort
+            || *event == UserEvent::SelectLong)
+    {
+        state.r_cold_ohm = 0.0;
+        PROBE_REQUEST.signal(true);
+    }
+    if state.ui == UiState::NoCoil {
+        PROBE_REQUEST.signal(true);
+    }
+}
+
+/// Handles a 5-click lock toggle.
+pub fn handle_five_click(state: &mut DeviceState) {
+    state.ui = transition(state.ui, UserEvent::FireFiveClick, &mut state.config);
+    state.config_dirty = true;
+}
+
+/// Handles the start of a fire press. Returns true if firing is authorized.
+pub fn handle_fire_press(state: &mut DeviceState, now: Instant) -> bool {
+    state.last_activity = now;
+    state.ui = transition(state.ui, UserEvent::FireShort, &mut state.config);
+    apply_system_effects(&UserEvent::FireShort, state, now);
+    can_fire(state)
+}
+
+/// Handles the release of the fire button.
+pub fn handle_fire_release(state: &mut DeviceState, now: Instant) {
+    state.ui = transition(state.ui, UserEvent::FireRelease, &mut state.config);
+    apply_system_effects(&UserEvent::FireRelease, state, now);
+}
+
+/// The UI transition engine.
+pub fn transition(state: UiState, event: UserEvent, config: &mut DeviceConfig) -> UiState {
+    if event == UserEvent::FireFiveClick {
+        config.is_locked = !config.is_locked;
+        return if config.is_locked {
+            UiState::Locked
+        } else {
+            UiState::Idle
+        };
+    }
+    match (state, event) {
+        (UiState::Locked, _) => UiState::Locked,
+        (_, UserEvent::CoilDetected) => {
+            if state != UiState::NewCoilDetected {
+                UiState::NewCoilDetected
+            } else {
+                state
+            }
+        }
+        (_, UserEvent::CoilRemoved) => UiState::NoCoil,
+        (_, UserEvent::CoilMeasured) => UiState::Idle,
+        (UiState::Measuring, _) => UiState::Measuring,
+        (UiState::NewCoilDetected, UserEvent::FireShort) => UiState::NewCoilDetected,
+        (
+            UiState::NewCoilDetected,
+            UserEvent::BackShort | UserEvent::SelectShort | UserEvent::SelectLong,
+        ) => {
+            config.material = CoilMaterial::Off;
+            UiState::Measuring
+        }
+        (UiState::NewCoilDetected, _) => UiState::Idle,
+        (UiState::Menu(_), UserEvent::FireShort) => UiState::Idle,
+        (UiState::PuffSummary, UserEvent::FireShort) => UiState::Idle,
+        (UiState::Idle, UserEvent::PlusShort) => {
+            if config.target_watts < config::POWER_MAX_W {
+                config.target_watts += config::WATTS_STEP;
+            }
+            UiState::Idle
+        }
+        (UiState::Idle, UserEvent::MinusShort) => {
+            if config.target_watts > config::VOUT_MIN_V {
+                config.target_watts -= config::WATTS_STEP;
+            }
+            UiState::Idle
+        }
+        (UiState::Idle, UserEvent::SelectLong) => UiState::Menu(MenuItem::MaterialSelect),
+        (UiState::Idle, UserEvent::SelectShort) => UiState::Measuring,
+        (UiState::Menu(item), UserEvent::SelectShort) => match item {
+            MenuItem::MaterialSelect => {
+                if config.material.is_tc() {
+                    UiState::Menu(MenuItem::TcTemp)
+                } else {
+                    UiState::Menu(MenuItem::ReMeasure)
+                }
+            }
+            MenuItem::TcTemp => UiState::Menu(MenuItem::ReMeasure),
+            MenuItem::ReMeasure => UiState::Idle,
+        },
+        (UiState::Menu(item), UserEvent::BackShort) => match item {
+            MenuItem::MaterialSelect => UiState::Idle,
+            MenuItem::TcTemp => UiState::Menu(MenuItem::MaterialSelect),
+            MenuItem::ReMeasure => {
+                if config.material.is_tc() {
+                    UiState::Menu(MenuItem::TcTemp)
+                } else {
+                    UiState::Menu(MenuItem::MaterialSelect)
+                }
+            }
+        },
+        (UiState::PuffSummary, UserEvent::BackShort) => UiState::Idle,
+        (UiState::Menu(item), UserEvent::PlusShort) => match item {
+            MenuItem::MaterialSelect => {
+                config.material = config.material.next();
+                UiState::Menu(item)
+            }
+            MenuItem::TcTemp => {
+                if config.target_temp_c < 315.0 {
+                    config.target_temp_c += 5.0;
+                }
+                UiState::Menu(item)
+            }
+            MenuItem::ReMeasure => UiState::Measuring,
+        },
+        (UiState::Menu(item), UserEvent::MinusShort) => match item {
+            MenuItem::MaterialSelect => {
+                config.material = config.material.prev();
+                UiState::Menu(item)
+            }
+            MenuItem::TcTemp => {
+                if config.target_temp_c > 100.0 {
+                    config.target_temp_c -= 5.0;
+                }
+                UiState::Menu(item)
+            }
+            MenuItem::ReMeasure => UiState::Measuring,
+        },
+        _ => state,
+    }
+}
+
+#[cfg(all(test, not(target_arch = "riscv32")))]
 mod tests {
     use super::*;
+    use crate::types::{CoilMaterial, DeviceConfig, MenuItem, SafetyFault, UiState, UserEvent};
 
-    /// 🧪 TEST: Unified Wattage Control
-    /// RATIONALE: The user should use the same adjustment logic for power regardless
-    /// of whether they are in Wattage or TC mode.
+    #[test]
+    fn test_firing_authorization() {
+        let mut state = DeviceState::boot_default();
+        state.r_cold_ohm = 0.5;
+        state.fault = None;
+        state.ui = UiState::Idle;
+        assert!(can_fire(&state));
+        state.ui = UiState::Locked;
+        assert!(!can_fire(&state));
+        state.ui = UiState::Measuring;
+        assert!(!can_fire(&state));
+        state.fault = Some(SafetyFault::ShortCircuit);
+        state.ui = UiState::Idle;
+        assert!(!can_fire(&state));
+    }
+
+    #[test]
+    fn test_fire_handlers() {
+        let mut state = DeviceState::boot_default();
+        state.r_cold_ohm = 0.5;
+        state.fault = None;
+        state.ui = UiState::Idle;
+        let t0 = Instant::from_millis(0);
+        assert!(handle_fire_press(&mut state, t0));
+        assert_eq!(state.last_activity, t0);
+        handle_fire_release(&mut state, Instant::from_millis(100));
+        assert_eq!(state.last_activity, Instant::from_millis(100));
+    }
+
+    #[test]
+    fn test_five_click_handler() {
+        let mut state = DeviceState::boot_default();
+        state.config.is_locked = false;
+        handle_five_click(&mut state);
+        assert!(state.config.is_locked);
+        assert_eq!(state.ui, UiState::Locked);
+    }
+
+    #[test]
+    fn test_click_logic() {
+        let t0 = Instant::from_millis(0);
+        let (count, five) = process_click(t0, Instant::from_millis(100), 1);
+        assert_eq!(count, 2);
+        assert!(!five);
+        let (count, five) = process_click(Instant::from_millis(200), Instant::from_millis(400), 4);
+        assert_eq!(count, 5);
+        assert!(five);
+    }
+
     #[test]
     fn test_unified_wattage() {
         let mut config = DeviceConfig::default();
-        config.material = CoilMaterial::SS316L; // In TC Mode
         config.target_watts = 30.0;
-
-        // Adjust in Menu
-        transition(
-            UiState::Menu(MenuItem::WattControl),
-            ButtonEvent::PlusShort,
-            &mut config,
-        );
+        transition(UiState::Idle, UserEvent::PlusShort, &mut config);
         assert_eq!(config.target_watts, 30.5);
     }
 
-    /// 🧪 TEST: New Coil Logic
-    /// RATIONALE: K1/K2 must return Idle (NO), K3/K4 must return Idle (YES).
     #[test]
-    fn test_new_coil_prompt() {
+    fn test_new_coil_prompt_rules() {
         let mut config = DeviceConfig::default();
-
-        // "NO" response
-        assert_eq!(
-            transition(
-                UiState::NewCoilDetected,
-                ButtonEvent::MinusShort,
-                &mut config
-            ),
-            UiState::Idle
-        );
-
-        // "YES" response
-        assert_eq!(
-            transition(
-                UiState::NewCoilDetected,
-                ButtonEvent::SelectShort,
-                &mut config
-            ),
-            UiState::Idle
-        );
-    }
-
-    /// 🛠️ HARDENED TEST: Wattage Adjustment
-    /// RATIONALE: Verify that buttons change the RAM configuration and respect hardware limits.
-    #[test]
-    fn test_wattage_clamping() {
-        let mut config = DeviceConfig::default();
-        config.target_watts = config::POWER_MAX_W;
-
-        // Try to go above max (80W)
-        transition(UiState::Idle, ButtonEvent::PlusShort, &mut config);
-        assert_eq!(config.target_watts, config::POWER_MAX_W);
-
-        config.target_watts = config::VOUT_MIN_V;
-        // Try to go below min (1V equivalent)
-        transition(UiState::Idle, ButtonEvent::MinusShort, &mut config);
-        assert_eq!(config.target_watts, config::VOUT_MIN_V);
-    }
-
-    /// 🛠️ HARDENED TEST: TC Menu Logic
-    /// RATIONALE: The user should not have to see "Target Temp"
-    /// if they have a non-TC wire (Kanthal/Off mode) selected.
-    #[test]
-    fn test_tc_context_hiding() {
-        let mut config = DeviceConfig::default();
-        config.material = CoilMaterial::Off;
-
-        // From Material selection, click [>]
-        let next = transition(
-            UiState::Menu(MenuItem::MaterialSelect),
-            ButtonEvent::SelectShort,
-            &mut config,
-        );
-
-        // Should loop back to start because TC is off
-        assert_eq!(next, UiState::Menu(MenuItem::WattControl));
-
-        // Now enable TC (SS316L) and try again
         config.material = CoilMaterial::SS316L;
-        let next_tc = transition(
-            UiState::Menu(MenuItem::MaterialSelect),
-            ButtonEvent::SelectShort,
-            &mut config,
+        assert_eq!(
+            transition(
+                UiState::NewCoilDetected,
+                UserEvent::SelectShort,
+                &mut config
+            ),
+            UiState::Measuring
         );
-
-        // Should go to TcTemp because TC is enabled.
-        assert_eq!(next_tc, UiState::Menu(MenuItem::TcTemp));
+        assert_eq!(config.material, CoilMaterial::Off);
+        config.material = CoilMaterial::SS316L;
+        assert_eq!(
+            transition(UiState::NewCoilDetected, UserEvent::MinusShort, &mut config),
+            UiState::Idle
+        );
+        assert_eq!(config.material, CoilMaterial::SS316L);
     }
 
-    /// 🛠️ HARDENED TEST: Full User Workflow Audit
-    /// RATIONALE: To ensure that a user can enter the menu, change a value, and get back
-    /// to the home screen without the firmware getting "stuck" in a state.
     #[test]
-    fn test_full_navigation_cycle() {
+    fn test_measuring_flow_sync() {
         let mut config = DeviceConfig::default();
-        let mut state = UiState::Idle;
+        assert_eq!(
+            transition(UiState::Measuring, UserEvent::CoilMeasured, &mut config),
+            UiState::Idle
+        );
+        assert_eq!(
+            transition(UiState::Measuring, UserEvent::CoilRemoved, &mut config),
+            UiState::NoCoil
+        );
+    }
 
-        // 1. User Long-Presses [>] to enter menu
-        state = transition(state, ButtonEvent::SelectLong, &mut config);
-        assert_eq!(state, UiState::Menu(MenuItem::WattControl));
-
-        // 2. User Clicks [>] to get to Material selection
-        state = transition(state, ButtonEvent::SelectShort, &mut config);
+    #[test]
+    fn test_hierarchical_navigation_logic() {
+        let mut config = DeviceConfig::default();
+        config.material = CoilMaterial::SS316L;
+        let mut state = UiState::Menu(MenuItem::ReMeasure);
+        state = transition(state, UserEvent::BackShort, &mut config);
+        assert_eq!(state, UiState::Menu(MenuItem::TcTemp));
+        state = transition(state, UserEvent::BackShort, &mut config);
         assert_eq!(state, UiState::Menu(MenuItem::MaterialSelect));
-
-        // 3. User Clicks [+] to change material to SS316L
-        state = transition(state, ButtonEvent::PlusShort, &mut config);
-        assert_eq!(config.material, CoilMaterial::SS316L);
-
-        // 4. User Clicks [<] (Back) to return home
-        state = transition(state, ButtonEvent::BackShort, &mut config);
+        state = transition(state, UserEvent::BackShort, &mut config);
         assert_eq!(state, UiState::Idle);
+    }
 
-        // RATIONALE: User is back on the home screen, and the material is now SS316L.
-        // This confirms the UI and Settings RAM are synchronized.
+    #[test]
+    fn test_handshake_interrupt_rules() {
+        let mut config = DeviceConfig::default();
+        assert_eq!(
+            transition(UiState::Measuring, UserEvent::FireFiveClick, &mut config),
+            UiState::Locked
+        );
+        assert_eq!(
+            transition(UiState::Measuring, UserEvent::CoilRemoved, &mut config),
+            UiState::NoCoil
+        );
+        assert_eq!(
+            transition(
+                UiState::NewCoilDetected,
+                UserEvent::CoilRemoved,
+                &mut config
+            ),
+            UiState::NoCoil
+        );
+    }
+
+    #[test]
+    fn test_button_gesture_logic() {
+        let mut pressed_at = None;
+        let mut was_pressed = false;
+        let t0 = Instant::from_millis(0);
+        assert_eq!(
+            evaluate_buttons(
+                false,
+                true,
+                false,
+                false,
+                t0,
+                &mut pressed_at,
+                &mut was_pressed
+            ),
+            Some(UserEvent::PlusShort)
+        );
+        was_pressed = false;
+        assert_eq!(
+            evaluate_buttons(
+                false,
+                false,
+                false,
+                true,
+                t0,
+                &mut pressed_at,
+                &mut was_pressed
+            ),
+            None
+        );
+        assert_eq!(
+            evaluate_buttons(
+                false,
+                false,
+                false,
+                true,
+                Instant::from_millis(601),
+                &mut pressed_at,
+                &mut was_pressed
+            ),
+            Some(UserEvent::SelectLong)
+        );
+
+        let mut p2 = None;
+        assert_eq!(
+            evaluate_buttons(
+                false,
+                false,
+                false,
+                false,
+                Instant::from_millis(700),
+                &mut p2,
+                &mut was_pressed
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn test_state_machine_edge_cases_flow() {
+        let mut config = DeviceConfig::default();
+        assert_eq!(
+            transition(
+                UiState::Menu(MenuItem::MaterialSelect),
+                UserEvent::FireShort,
+                &mut config
+            ),
+            UiState::Idle
+        );
+        assert_eq!(
+            transition(UiState::PuffSummary, UserEvent::FireShort, &mut config),
+            UiState::Idle
+        );
+        assert_eq!(
+            transition(
+                UiState::NewCoilDetected,
+                UserEvent::CoilDetected,
+                &mut config
+            ),
+            UiState::NewCoilDetected
+        );
     }
 }

@@ -118,6 +118,20 @@ pub const VBAT_DIVIDER_BOT_OHM: f32 = 200_000.0;
 pub const VOUT_DIVIDER_TOP_OHM: f32 = 120_000.0;
 pub const VOUT_DIVIDER_BOT_OHM: f32 = 47_000.0;
 
+// ── ADC Full-Scale Ranges (Must match PGA settings in perform_sensing) ───────
+
+/// ADC Full-Scale Range for the Shunt (differential measurement).
+/// - Matches PGA setting 0x0A00 (±0.256V) in perform_sensing().
+pub const SHUNT_FSR: f32 = 0.256;
+
+/// ADC Full-Scale Range for the Output Voltage divider.
+/// - Matches PGA setting 0x0200 (±4.096V) in perform_sensing().
+pub const VOUT_FSR: f32 = 4.096;
+
+/// ADC Full-Scale Range for the Battery Voltage divider.
+/// - Matches PGA setting 0x0200 (±4.096V) in perform_sensing().
+pub const VBAT_FSR: f32 = 4.096;
+
 /// The DAC code sent during an idle "Ohm Check" pulse.
 pub const PROBE_DAC_CODE: u16 = 100;
 

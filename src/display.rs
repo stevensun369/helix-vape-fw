@@ -2,6 +2,7 @@
 
 use crate::types::{CoilMaterial, DeviceState, MenuItem, SafetyFault, UiState};
 use core::fmt::Debug;
+use core::fmt::Write;
 use embedded_graphics::{
     mono_font::{MonoTextStyle, ascii::FONT_6X10},
     pixelcolor::BinaryColor,
@@ -14,25 +15,47 @@ where
     D: DrawTarget<Color = BinaryColor>,
     D::Error: Debug,
 {
-    // --- 1. FULL-SCREEN LOCKED MODE ---
-    if state.config.is_locked {
-        render_locked_screen(target);
-        return;
-    }
-
-    // --- 2. FULL-SCREEN FAULT TAKEOVER ---
+    // --- 1. FULL-SCREEN FAULT TAKEOVER ---
     if let Some(fault) = state.fault {
         render_fault_screen(target, fault);
         return;
     }
 
-    // --- 3. STANDARD LAYOUTS ---
+    // --- 2. STANDARD LAYOUTS ---
     match &state.ui {
         UiState::Idle => render_idle(target, state),
+        UiState::Locked => render_locked_screen(target),
+        UiState::NoCoil => render_no_coil_screen(target),
+        UiState::Measuring => render_measuring_screen(target),
         UiState::NewCoilDetected => render_new_coil_prompt(target),
         UiState::PuffSummary => render_puff_summary(target, state),
         UiState::Menu(item) => render_menu(target, state, item),
     }
+}
+
+fn render_measuring_screen<D>(target: &mut D)
+where
+    D: DrawTarget<Color = BinaryColor>,
+    D::Error: Debug,
+{
+    let text_style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
+    Text::new("MEASURING...", Point::new(35, 35), text_style)
+        .draw(target)
+        .unwrap();
+}
+
+fn render_no_coil_screen<D>(target: &mut D)
+where
+    D: DrawTarget<Color = BinaryColor>,
+    D::Error: Debug,
+{
+    let text_style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
+    Text::new("CHECK", Point::new(45, 25), text_style)
+        .draw(target)
+        .unwrap();
+    Text::new("ATOMIZER", Point::new(40, 40), text_style)
+        .draw(target)
+        .unwrap();
 }
 
 fn render_idle<D>(target: &mut D, state: &DeviceState)
@@ -42,6 +65,7 @@ where
 {
     let text_style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
 
+    // 1. Mode Header
     let mode_str = match state.config.material {
         CoilMaterial::Off => "MODE: WATT",
         CoilMaterial::SS316L => "MODE: SS",
@@ -52,23 +76,28 @@ where
         .draw(target)
         .unwrap();
 
-    Text::new("BAT: 4.1V", Point::new(70, 10), text_style)
+    // 2. Battery Voltage
+    let mut buf = heapless::String::<16>::new();
+    let _ = write!(&mut buf, "BAT: {:.1}V", state.readings.vbat_v);
+    Text::new(&buf, Point::new(70, 10), text_style)
         .draw(target)
         .unwrap();
 
+    // 3. Primary Value (Temp or Watts)
+    let mut buf = heapless::String::<16>::new();
     if state.config.material.is_tc() {
-        // Show big target temp
-        Text::new("200 C", Point::new(40, 35), text_style)
-            .draw(target)
-            .unwrap();
+        let _ = write!(&mut buf, "{:.0} C", state.config.target_temp_c);
     } else {
-        // Show big target watts
-        Text::new("35.0 W", Point::new(40, 35), text_style)
-            .draw(target)
-            .unwrap();
+        let _ = write!(&mut buf, "{:.1} W", state.config.target_watts);
     }
+    Text::new(&buf, Point::new(40, 35), text_style)
+        .draw(target)
+        .unwrap();
 
-    Text::new("RES: 0.15 ohm", Point::new(30, 60), text_style)
+    // 4. Coil Resistance
+    let mut buf = heapless::String::<20>::new();
+    let _ = write!(&mut buf, "RES: {:.2} ohm", state.r_cold_ohm);
+    Text::new(&buf, Point::new(30, 60), text_style)
         .draw(target)
         .unwrap();
 }
@@ -138,18 +167,22 @@ where
         .draw(target)
         .unwrap();
 
-    // Duration
-    Text::new("TIME: 2.4s", Point::new(10, 30), text_style)
+    // Duration (converted from ms to seconds)
+    let mut buf = heapless::String::<16>::new();
+    let _ = write!(
+        &mut buf,
+        "TIME: {:.1}s",
+        state.last_puff.duration_ms as f32 / 1000.0
+    );
+    Text::new(&buf, Point::new(10, 30), text_style)
         .draw(target)
         .unwrap();
 
-    // Energy/Temp
+    // Peak Temperature (Only shown if user was in a TC mode)
     if state.config.material.is_tc() {
-        Text::new("PEAK: 210 C", Point::new(10, 50), text_style)
-            .draw(target)
-            .unwrap();
-    } else {
-        Text::new("ENERGY: 85J", Point::new(10, 50), text_style)
+        let mut buf = heapless::String::<24>::new();
+        let _ = write!(&mut buf, "PEAK: {:.0} C", state.last_puff.peak_temp_c);
+        Text::new(&buf, Point::new(10, 50), text_style)
             .draw(target)
             .unwrap();
     }
@@ -161,12 +194,15 @@ where
     D::Error: Debug,
 {
     let text_style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
-    let title = match item {
-        MenuItem::WattControl => "MAX POWER",
-        MenuItem::MaterialSelect => "MATERIAL",
-        MenuItem::TcTemp => "TARGET TEMP",
+    let (title, prompt) = match item {
+        MenuItem::MaterialSelect => ("MATERIAL", "SET TYPE"),
+        MenuItem::TcTemp => ("TARGET TEMP", "SET C"),
+        MenuItem::ReMeasure => ("RE-MEASURE?", "(+/-) TO PROBE"),
     };
     Text::new(title, Point::new(0, 10), text_style)
+        .draw(target)
+        .unwrap();
+    Text::new(prompt, Point::new(30, 40), text_style)
         .draw(target)
         .unwrap();
 }

@@ -1,0 +1,97 @@
+# Helix-FW Architecture
+
+High-performance, safety-critical firmware for the ESP32-C6 (Production) and STM32 (Validation). Built with a **Total Logical Decoupling** architecture.
+
+## 🧠 System Philosophy: Brain vs. Nervous System
+Helix-FW is designed around the principle of logical purity. We separate the "thinking" (formulas, safety rules, UI states) from the "doing" (toggling pins, I2C timing).
+
+*   **The Brain (`src/`):** Pure, procedural functions that are HAL-agnostic. These handle 100% of the mathematical and decision-making logic.
+*   **The Nervous System (`src/tasks/`):** Thin, asynchronous drivers that manage hardware orchestration. They don't make decisions; they simply call "Brain" functions and act on the results.
+
+### Why this matters:
+-   **100% Host-Testable:** All safety and UI logic can be verified on a PC without physical hardware.
+-   **Cross-Platform:** The core logic is identical whether running on an ESP32 or an STM32.
+-   **Deterministic Safety:** Hardware interrupts and race conditions are mitigated by centralizing state transitions in a single logic engine.
+
+## 🏗️ Technical Map
+```mermaid
+graph TD
+    subgraph "Nervous System (src/tasks/)"
+        T_FIRE[fire_task]
+        T_SENSE[sensing_task]
+        T_INPUT[input_task]
+        T_CTRL[control_task]
+        T_PWR[power_mgmt_task]
+    end
+
+    subgraph "Logical Core (src/)"
+        B_INPUT[input.rs Brain]
+        B_SENSE[sensing.rs Processor]
+        B_PWR[power.rs Decision Engine]
+        B_STATE[state.rs Mutex]
+    end
+
+    T_INPUT -- "evaluate_buttons()" --> B_INPUT
+    T_FIRE -- "handle_fire_press() / process_click()" --> B_INPUT
+    T_SENSE -- "handle_probe_result()" --> B_SENSE
+    T_CTRL -- "pid_step() / finalize_puff()" --> B_PWR
+    T_PWR -- "evaluate_power_state()" --> B_PWR
+
+    B_INPUT -- "transition()" --> B_STATE
+    B_SENSE -- "process_firing_readings()" --> B_STATE
+```
+
+## 🛡️ Security & Safety Measures
+The firmware implements multiple layers of protection to ensure battery and user safety:
+
+1.  **Inverse DAC Scaling:** Mathematically mapped to the TI PMP20410 feedback injection circuit. Higher DAC voltage results in lower output, ensuring the regulator never defaults to maximum power on a logical error.
+2.  **Strict State Lockouts:** Firing is physically blocked by the task level if the UI is in `Locked`, `Measuring`, or `NewCoil` states.
+3.  **The "Sequence of Truth":** Resistance calibration (`r_cold_ohm`) is a synchronous handshake. The system stays in a `Measuring` state for 200ms and only transitions to `Idle` (firing allowed) after the value is confirmed in RAM.
+4.  **Hardware Passive Mode:** To save power and reduce I2C noise, background sensing is disabled when no tank is attached. Re-detection requires deliberate user input.
+5.  **Smart Fault Filtering:** Battery low faults require 3 consecutive samples (150ms) to trigger a shutdown, preventing "jittery" resets during high-current voltage sag.
+
+## 🕹️ Interaction Flow
+How a physical interaction becomes a system action.
+
+```mermaid
+sequenceDiagram
+    participant P as Physical Button (K1-K4)
+    participant T as input_task (Driver)
+    participant B as input.rs (Brain)
+    participant S as DEVICE_STATE (RAM)
+
+    P->>T: Voltage High
+    T->>B: evaluate_buttons(m, p, b, s, now)
+    B-->>T: Some(UserEvent::SelectLong)
+    T->>B: transition(CurrentState, SelectLong, config)
+    B-->>T: NewState(MenuItem::MaterialSelect)
+    T->>S: Update UI State & Set Dirty Bit
+```
+
+## 🔋 Power Management
+### 60-Second Deep Sleep
+The device enters a zero-power Deep Sleep state after 60 seconds of inactivity.
+1.  **Auto-Save:** Settings (Watts/Material) are committed to NVS Flash before shutdown.
+2.  **OLED Power Down:** Explicit `0xAE` command is sent to pixels to prevent burn-in.
+3.  **RTC Wakeup:** GPIO5 (Fire Button) is configured as a wake-up source.
+4.  **Cold Start:** Wake-up triggers a hard reset, loading saved settings in ~150ms.
+
+## 🧪 Testing Philosophy
+We use **Test-Driven Development (TDD)**. All logical blocks have matching unit tests that run on the host target (`x86_64`).
+
+### How to Run Tests:
+```bash
+./test.sh
+```
+This script executes **32 exhaustive logic tests**, verifying:
+-   **Hierarchical Navigation:** Backward navigation and "Wizard" flow.
+-   **Physics:** TCR temperature estimation and PID anti-windup logic.
+-   **Protocols:** Bit-shifted MCP4726 Fast Write packet construction.
+-   **Interrupts:** Handling coil removal during active measurements or menu navigation.
+
+## 🛠️ Hardware Specification (ESP32-C6)
+-   **Regulator:** LM5175 Buck-Boost (1.0V - 10.0V @ 80W).
+-   **ADC:** ADS1015 (12-bit, Differential Current Sensing, Single-ended Vout/Vbat).
+-   **DAC:** MCP4726 (12-bit, Fast Write Protocol).
+-   **I2C:** Shared bus @ 400kHz.
+-   **Pins:** GPIO4 (EN), GPIO5 (Fire), GPIO0-3 (K1-K4), GPIO6/7 (I2C).

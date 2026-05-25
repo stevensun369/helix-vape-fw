@@ -13,8 +13,15 @@ use embassy_time::Instant;
 
 /// Stateless check run during every firing cycle (20 times per second).
 ///
+/// Takes `now` explicitly to decouple timing logic from `Instant::now()` calls,
+/// making the function testable without a time driver.
+///
 /// Returns `Some(fault)` if any hardware safety limit is breached.
-pub fn check(readings: &SensorReadings, fire_started_at: Instant) -> Option<SafetyFault> {
+pub fn check(
+    readings: &SensorReadings,
+    fire_started_at: Instant,
+    now: Instant,
+) -> Option<SafetyFault> {
     // --- 1. Battery Voltage Cutoff ---
     // Why: Lithium cells can be permanently damaged (or catch fire later)
     //      if discharged below ~3.0V. We use 3.4V as a conservative floor.
@@ -29,7 +36,7 @@ pub fn check(readings: &SensorReadings, fire_started_at: Instant) -> Option<Safe
     // --- 2. Maximum Fire Timeout ---
     // Why: Prevents accidental "pocket-firing." If the button is held for
     //      more than 10 seconds, we stop the heater.
-    if Instant::now().duration_since(fire_started_at).as_millis() as u64 > config::MAX_FIRE_MS {
+    if now.duration_since(fire_started_at).as_millis() as u64 > config::MAX_FIRE_MS {
         if config::LOGGING_ENABLED {
             log_error!("safety: Fire Timeout reached");
         }
@@ -75,7 +82,7 @@ pub fn evaluate_probe(r_ohm: f32) -> Result<f32, SafetyFault> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "riscv32")))]
 mod tests {
     use super::*;
 
@@ -84,14 +91,14 @@ mod tests {
     /// We must set a valid resistance (0.5) to avoid triggering ShortCircuit.
     #[test]
     fn test_battery_boundary() {
-        let now = Instant::now();
+        let now = Instant::from_millis(0);
         let readings = SensorReadings {
             vbat_v: 3.41,
             coil_resistance_ohm: 0.5,
             ..Default::default()
         };
         assert!(
-            check(&readings, now).is_none(),
+            check(&readings, now, now).is_none(),
             "Valid battery and resistance failed check"
         );
 
@@ -100,27 +107,33 @@ mod tests {
             coil_resistance_ohm: 0.5,
             ..Default::default()
         };
-        assert_eq!(check(&low_readings, now), Some(SafetyFault::BatteryLow));
+        assert_eq!(
+            check(&low_readings, now, now),
+            Some(SafetyFault::BatteryLow)
+        );
     }
 
     /// 🛠️ SPEC TEST: Short Circuit Threshold
     /// RATIONALE: Verify the 0.05 ohm limit defined in the production specification.
     #[test]
     fn test_short_circuit_boundary() {
-        let now = Instant::now();
+        let now = Instant::from_millis(0);
         let readings = SensorReadings {
             vbat_v: 3.7,
             coil_resistance_ohm: 0.06,
             ..Default::default()
         };
-        assert!(check(&readings, now).is_none());
+        assert!(check(&readings, now, now).is_none());
 
         let short_readings = SensorReadings {
             vbat_v: 3.7,
             coil_resistance_ohm: 0.04,
             ..Default::default()
         };
-        assert_eq!(check(&short_readings, now), Some(SafetyFault::ShortCircuit));
+        assert_eq!(
+            check(&short_readings, now, now),
+            Some(SafetyFault::ShortCircuit)
+        );
     }
 
     /// 🛠️ SPEC TEST: Probe Logic

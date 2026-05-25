@@ -3,9 +3,15 @@ name = "helix-fw"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "helix-fw"
+path = "src/main_esp32c6.rs"
+required-features = ["esp32c6"]
+doc = false
+
 [dependencies]
-embassy-executor     = { version = "0.6", features = ["task-arena-size-65536"] }
-embassy-time         = { version = "0.3", features = ["std", "generic-queue-8"] }
+embassy-executor     = { version = "0.5", features = ["task-arena-size-65536"] }
+embassy-time         = { version = "0.3" }
 embassy-sync         = { version = "0.6" }
 embassy-embedded-hal = { version = "0.2" }
 embedded-hal         = { version = "1.0" }
@@ -16,42 +22,53 @@ ssd1306              = { version = "0.9" }
 ads1x1x              = { version = "0.3" }
 pid                  = { version = "4.0" }
 heapless             = { version = "0.8" }
+micromath            = "2.1"
+static_cell          = "2.1"
 log                  = "0.4"
+critical-section     = "1.2"
+
+# Optional Dependencies
+defmt = { version = "0.3", optional = true }
+defmt-rtt = { version = "0.4", optional = true }
+panic-probe = { version = "0.3", optional = true }
+esp-backtrace = { version = "0.14", optional = true }
+
+embassy-stm32 = { version = "0.1", optional = true, features = ["stm32u545re", "time-driver-any", "unstable-pac", "exti"] }
+
+esp-hal = { version = "0.18", optional = true, features = ["esp32c6", "async"] }
+esp-hal-embassy = { version = "0.1", optional = true, features = ["esp32c6"] }
+esp-storage = { version = "0.3", optional = true }
+esp-println = { version = "0.12", optional = true, default-features = false }
 
 [features]
 default = []
-# Manual defmt feature to resolve compiler warnings
-defmt = ["dep:defmt", "dep:defmt-rtt", "dep:panic-probe"]
-stm32 = ["dep:embassy-stm32", "defmt"]
-esp32c6 = ["dep:esp-hal", "dep:esp-hal-embassy", "dep:esp-storage", "defmt"]
+std = ["embassy-time/std", "embassy-sync/std", "critical-section/std", "embassy-time/generic-queue-8"]
+defmt = ["dep:defmt"]
+defmt-rtt = ["dep:defmt-rtt"]
 
-[dependencies.defmt]
-version = "0.3"
-optional = true
+stm32 = [
+    "dep:embassy-stm32",
+    "defmt",
+    "defmt-rtt",
+    "dep:panic-probe",
+    "embassy-executor/arch-cortex-m",
+    "embassy-executor/executor-thread",
+    "embassy-executor/integrated-timers",
+    "embassy-time/defmt-timestamp-uptime"
+]
 
-[dependencies.defmt-rtt]
-version = "0.4"
-optional = true
-
-[dependencies.panic-probe]
-version = "0.3"
-optional = true
-
-[dependencies.embassy-stm32]
-version = "0.1"
-optional = true
-features = ["stm32u545re", "time-driver-any", "unstable-pac", "exti"]
-
-[dependencies.esp-hal]
-version = "0.18"
-optional = true
-features = ["esp32c6", "async"]
-
-[dependencies.esp-hal-embassy]
-version = "0.1"
-optional = true
-features = ["esp32c6"]
-
-[dependencies.esp-storage]
-version = "0.3"
-optional = true
+esp32c6 = [
+    "dep:esp-hal",
+    "dep:esp-hal-embassy",
+    "esp-hal-embassy/time-timg0",
+    "dep:esp-storage",
+    "esp-storage/esp32c6",
+    "dep:esp-backtrace",
+    "esp-backtrace/esp32c6",
+    "esp-backtrace/panic-handler",
+    "esp-backtrace/exception-handler",
+    "esp-backtrace/println",
+    "dep:esp-println",
+    "esp-println/jtag-serial",
+    "embassy-executor/integrated-timers"
+]

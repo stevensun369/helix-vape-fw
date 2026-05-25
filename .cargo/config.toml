@@ -1,0 +1,25 @@
+# ESP32-C6 build configuration for Helix-FW
+#
+# Primary commands:
+#   cargo run --release     → Flash & run firmware (recommended)
+#   cargo run               → Flash & run firmware (debug)
+#   cargo test              → Run unit tests on host machine (logic tests only)
+#   cargo build --release --target riscv32imac-unknown-none-elf → Build firmware
+
+[build]
+target = "riscv32imac-unknown-none-elf"
+
+[target.riscv32imac-unknown-none-elf]
+# Uses probe-rs to flash and run via JTAG (USB-C port)
+# Requires: probe-rs (install with: cargo install probe-rs)
+runner = "probe-rs run --chip esp32c6"
+rustflags = [
+  "-C", "link-arg=-Tlinkall.x",
+  "-C", "link-arg=-Trom-functions.x",
+  "-C", "force-frame-pointers",
+]
+
+# Host target configuration for testing (std available, uses default Rust test runner)
+[target.x86_64-unknown-linux-gnu]
+rustflags = []
+

@@ -28,17 +28,43 @@ impl CoilMaterial {
             Self::Off => 0.0,
         }
     }
+
+    /// Cycles forward through materials.
+    pub fn next(&self) -> Self {
+        match self {
+            Self::Off => Self::SS316L,
+            Self::SS316L => Self::Ni200,
+            Self::Ni200 => Self::Titanium,
+            Self::Titanium => Self::Off,
+        }
+    }
+
+    /// Cycles backward through materials.
+    pub fn prev(&self) -> Self {
+        match self {
+            Self::Off => Self::Titanium,
+            Self::SS316L => Self::Off,
+            Self::Ni200 => Self::SS316L,
+            Self::Titanium => Self::Ni200,
+        }
+    }
 }
 
-/// User-triggered actions from the hardware buttons.
+/// User-triggered actions and hardware events.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub enum ButtonEvent {
+pub enum UserEvent {
     MinusShort,
     PlusShort,
     BackShort,
     SelectShort,
     SelectLong,
+    FireShort,
+    FireRelease,
+    FireFiveClick,
+    CoilDetected,
+    CoilRemoved,
+    CoilMeasured,
 }
 
 /// A snapshot of all physical readings from the hardware.
@@ -59,7 +85,6 @@ pub struct SensorReadings {
 pub struct PuffData {
     pub duration_ms: u32,
     pub peak_temp_c: f32,
-    pub energy_joules: f32,
 }
 
 /// The settings that a user wants to keep between power cycles.
@@ -76,7 +101,7 @@ impl DeviceConfig {
     pub const fn default() -> Self {
         Self {
             material: CoilMaterial::Off,
-            target_watts: 10.0,
+            target_watts: 18.0, // Safe "Medium" default (~3.7V on a 0.75 ohm coil)
             target_temp_c: 200.0,
             is_locked: false,
         }
@@ -120,7 +145,6 @@ impl DeviceState {
             last_puff: PuffData {
                 duration_ms: 0,
                 peak_temp_c: 0.0,
-                energy_joules: 0.0,
             },
             is_firing: false,
             fault: Some(SafetyFault::NoCoil),
@@ -147,6 +171,9 @@ pub enum SafetyFault {
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum UiState {
     Idle,
+    Locked,
+    NoCoil,
+    Measuring,
     NewCoilDetected,
     PuffSummary,
     Menu(MenuItem),
@@ -155,7 +182,7 @@ pub enum UiState {
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum MenuItem {
-    WattControl,
     MaterialSelect,
     TcTemp,
+    ReMeasure,
 }

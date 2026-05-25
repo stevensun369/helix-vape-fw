@@ -1,0 +1,835 @@
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+Vout = 1V to 10V @ 13A to 28A
+
+Input Voltage = 2.7V to 4.3V
+VIN
+
+PIJ101
+
+VOUT
+Vout
+PIJ201
+
+COJ1
+J1
+
+COJ2
+J2
+
+Vin
+
+PICin301
+COCin3
+Cin3
+PICin302 22µF
+
+PIQ2056789 COQ2
+
+4
+PIQ204
+
+HDRV1_N
+
+PIJ401
+
+PIR202
+
+5,6,
+7,8
+
+PIQ4056789
+
+COR2
+R2
+
+GND
+
+PIR201
+
+COR3
+R3
+
+4
+PIQ404
+
+LDRV1
+
+VIN_IC
+
+PIQ10123
+
+PIL102
+
+680nH
+
+BSC014NE2LSI
+
+POHDRV20P
+HDRV2_P
+
+PICo201
+COCo2
+Co2
+PICo202 22µF
+
+PICo301
+COCo3
+Co3
+PICo302 22µF
+
+COR1
+R1
+10
+
+POHDRV20N
+HDRV2_N
+
+PIJ301
+
+COJ3
+J3
+
+4
+PIQ304
+
+GND
+GND
+
+POLDRV2
+LDRV2
+
+VOSNS
+
+PIQ30123
+VRS
+
+PIC301
+COC3
+C3
+PIC302 0.22µF
+
+COU1
+U1
+
+10
+
+VCC
+VCC
+
+27
+PIU1027 VIN
+
+GND
+
+20
+VCC PIU1020
+
+VINSNS PIU1028
+28
+VINSNS
+
+PIR402
+
+EN
+
+COR4
+R4
+
+2.5V UVLO with 250mV Hys
+
+COR6
+R6
+
+B
+
+23 BOOT1
+BOOT1 PIU1023
+
+61.9k
+
+PIR601
+
+PIC601
+COC6
+C6
+PIC602 0.22µF
+35ms SS
+
+COR5
+R5
+
+PIC701
+
+PIR501
+
+PIR502
+
+1.50k
+
+COC7
+C7
+
+PIC702 0.047µF
+
+PIC801
+
+COMP
+
+5
+PIU105 SS
+
+24
+HDRV1 PIU1024
+25
+SW1 PIU1025
+
+6
+
+PIU106 COMP
+
+PIR702
+
+PIR701
+
+MODE
+
+3
+PIU103
+
+PID302 COD3
+
+LDRV2
+
+2
+PIU102 DITH
+
+PIR801
+
+COR8
+R8
+47
+
+LDRV2
+
+PIC10 1
+
+PIR901
+
+COC10
+C10
+
+PIR902
+
+100
+
+COR11
+PIC10 2 220pFPIR1101R11
+PIR1102
+
+130k
+SLOPE
+
+12
+CSG PIU1012
+
+4
+PIU104 SLOPE
+
+COR14
+R14
+
+14 PGOOD
+PGOOD PIU1014
+
+PIR1401
+
+VCC
+
+PITP301
+COTP3
+TP3
+
+COR10
+R10
+49.9k
+
+CS_P
+CS_N
+
+PIR10 1
+
+100
+
+FB
+
+PIR1402
+
+PIR1502
+
+20k
+
+PIC1301
+COC13
+C13
+PIC1302 68pF
+
+Bode
+
+PIR802
+PIR10 2
+
+COR9
+R9
+
+13
+CS PIU1013
+
+COR13
+R13
+
+PIR1301
+
+VOUT
+
+HDRV2_N
+
+PIR1302 Fsw=200kHz
+
+PIC1 02
+C11
+COC11
+PIC1 01 100pF
+
+B
+
+PID301
+HDRV2_P
+
+18 LDRV2
+PIU1018
+
+PIRS101
+
+GND
+
+PIC902
+COC9
+C9
+PIC901 0.1µF
+
+15
+SW2 PIU1015
+RT
+
+PINT201
+
+Net-Tie
+
+D3
+BAS516,115
+
+16
+HDRV2 PIU1016
+
+0
+SYNC
+
+PINT202
+
+PIRS102
+
+CORS1
+RS1
+0.002
+
+CONT2
+NT2
+
+POLDRV1
+LDRV1
+
+17 BOOT2
+BOOT2 PIU1017
+
+VCC
+COR7
+R7
+
+PINT101
+
+Net-Tie
+
+8 FB
+FB PIU108
+
+1
+PIU101 MODE
+
+PIC101
+COC1
+C1
+PIC102 100pF
+
+CONT1
+NT1
+PINT102
+
+POHDRV10N
+HDRV1_N
+
+22 LDRV1
+LDRV1 PIU1022
+
+COC8
+C8
+
+PIC802 0.022µF
+
+PID201
+
+GND
+
+PIC501
+COC5
+C5
+PIC502 0.1µF
+
+POHDRV10P
+HDRV1_P
+
+BIAS
+
+GND
+
+COD2
+D2
+BAS516,115
+
+VOSNS
+
+71.5k
+SS
+
+PID202
+
+9
+VOSNS PIU109
+
+PIR401
+PIR602
+
+PIC401
+COC4
+C4
+PIC402 1µF
+
+21 BIAS
+BIAS PIU1021
+
+26
+PIU1026 EN/UVLO
+
+A
+
+PIR101
+
+COQ3
+Q3
+BSC014NE2LSI
+
+PIQ3056789
+
+COQ4
+Q4
+
+PIQ40123
+
+PIC201
+COC2
+C2
+PIC202 0.1µF
+
+PIR301
+PIR302
+
+10
+
+PIL101
+
+1,2,3
+
+COJ4
+J4
+
+PIQ104
+
+1,2,3
+
+PIQ20123
+
+10V
+
+4
+
+COL1
+L1
+
+PICo101
+COCo1
+Co1
+PICo102 22µF
+
+1,2,3
+
+GND
+
+Q2
+BSC014NE2LSI
+
+7,8
+5,6,
+
+HDRV1_P
+
+COQ1
+Q1
+BSC014NE2LSI
+
+PIQ1056789
+
+7,8
+5,6,
+
+5,6,
+7,8
+
+PICin201
+COCin2
+Cin2
+PICin202 22µF
+
+1,2,3
+
+PICin101
+COCin1
+Cin1
+PICin102 22µF
+
+A
+
+PIR102
+
+ADJ
+
+COR16
+R16
+PIR1602
+
+PIR1601
+
+16.2k
+
+ADJ
+
+PITP401
+COTP4
+TP4
+
+COR15
+R15
+5.49k
+
+10
+ISNS- PIU1010
+
+PIR1501
+
+11
+ISNS+ PIU1011
+19
+PGND PIU1019
+C
+
+C
+
+7
+AGND PIU107
+29
+PAD PIU1029
+
+LM5175RHFR
+
+GND
+L3
+COL3
+PIL301
+
+PIL302
+
+10µH
+
+COU2
+U2
+D4
+COD4
+
+VIN
+
+PICin401
+COCin4
+Cin4
+PICin402 4.7µF
+
+5
+PIU205 VIN
+
+1
+SW PIU201
+
+PID402
+
+PID401
+
+MBR0520LT1G
+4
+
+3
+FB PIU203
+
+PIU204 SHDN
+
+2
+GND PIU202
+
+D
+
+LMR62014XMF/NOPB
+
+10V
+
+PIR1802
+
+COR18
+R18
+49.9k
+
+PIR1801
+
+PIC1401
+PICo601
+COC14
+COCo6
+C14
+Co6
+PIC1402 560pF PICo602 4.7µF
+D
+
+PIR1902
+
+R19
+COR19
+6.98k
+
+PIR1901
+GND
+Texas Instruments and/or its licensors do not warrant the accuracy or completeness of this specification or any information contained therein. Texas Instruments and/or its licensors do not
+warrant that this design will meet the specifications, will be suitable for your application or fit for any particular purpose, or will operate in an implementation. Texas Instruments and/or its
+licensors do not warrant that the design is production worthy. You should completely validate and test your design implementation to confirm the system functionality for your application.
+1
+
+2
+
+3
+
+4
+
+Orderable: ChangeMe!
+TID #:
+PMP20410
+Number: PMP20410
+Rev: A
+SVN Rev: Version control disabled
+Drawn By:
+Engineer: Xinyu Dai
+5
+
+Designed for: Public Release
+Project Title: LM5175 80W E-Cig
+Sheet Title:
+Assembly Variant: 001
+File: PMP20410_REVA.SchDoc
+Contact: http://www.ti.com/support
+
+Mod. Date: 7/26/2016
+Sheet: 2 of 3
+Size: B
+
+http://www.ti.com
+© Texas Instruments 2016
+
+6
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+A
+
+A
+
+COLogo3
+
+PCB Number: PMP20410
+PCB Rev: A
+CO!PCB
+
+PCB
+LOGO
+COLOGO1
+LOGO1
+
+FCC disclaimer
+
+COLOGO2
+LOGO2
+
+B
+
+B
+
+Variant/Label Table
+Variant
+
+Label Text
+
+001
+
+COZZ1
+ZZ1
+Label Assembly Note
+This Assembly Note is for PCB labels only
+
+C
+
+COZZ2
+ZZ2
+
+C
+
+Assembly Note
+These assemblies are ESD sensitive, ESD precautions shall be observed.
+
+COZZ3
+ZZ3
+Assembly Note
+These assemblies must be clean and free from flux and all contaminants. Use of no clean flux is not acceptable.
+
+COZZ4
+ZZ4
+Assembly Note
+These assemblies must comply with workmanship standards IPC-A-610 Class 2, unless otherwise specified.
+
+D
+
+D
+
+Texas Instruments and/or its licensors do not warrant the accuracy or completeness of this specification or any information contained therein. Texas Instruments and/or its licensors do not
+warrant that this design will meet the specifications, will be suitable for your application or fit for any particular purpose, or will operate in an implementation. Texas Instruments and/or its
+licensors do not warrant that the design is production worthy. You should completely validate and test your design implementation to confirm the system functionality for your application.
+1
+
+2
+
+3
+
+4
+
+Orderable: ChangeMe!
+TID #:
+PMP20410
+Number: PMP20410
+Rev: A
+SVN Rev: Version control disabled
+Drawn By:
+Engineer: Xinyu Dai
+5
+
+Designed for: Public Release
+Mod. Date: 7/26/2016
+Project Title: LM5175 80W E-Cig
+Sheet Title:
+Assembly Variant: 001
+Sheet: 3 of 3
+File: PMP20410_REVA_Hardware.SchDoc
+Size: B
+Contact: http://www.ti.com/support
+6
+
+http://www.ti.com
+© Texas Instruments 2016
+
+IMPORTANT NOTICE FOR TI REFERENCE DESIGNS
+Texas Instruments Incorporated (‘TI”) reference designs are solely intended to assist designers (“Designer(s)”) who are developing systems
+that incorporate TI products. TI has not conducted any testing other than that specifically described in the published documentation for a
+particular reference design.
+TI’s provision of reference designs and any other technical, applications or design advice, quality characterization, reliability data or other
+information or services does not expand or otherwise alter TI’s applicable published warranties or warranty disclaimers for TI products, and
+no additional obligations or liabilities arise from TI providing such reference designs or other items.
+TI reserves the right to make corrections, enhancements, improvements and other changes to its reference designs and other items.
+Designer understands and agrees that Designer remains responsible for using its independent analysis, evaluation and judgment in
+designing Designer’s systems and products, and has full and exclusive responsibility to assure the safety of its products and compliance of
+its products (and of all TI products used in or for such Designer’s products) with all applicable regulations, laws and other applicable
+requirements. Designer represents that, with respect to its applications, it has all the necessary expertise to create and implement
+safeguards that (1) anticipate dangerous consequences of failures, (2) monitor failures and their consequences, and (3) lessen the
+likelihood of failures that might cause harm and take appropriate actions. Designer agrees that prior to using or distributing any systems
+that include TI products, Designer will thoroughly test such systems and the functionality of such TI products as used in such systems.
+Designer may not use any TI products in life-critical medical equipment unless authorized officers of the parties have executed a special
+contract specifically governing such use. Life-critical medical equipment is medical equipment where failure of such equipment would cause
+serious bodily injury or death (e.g., life support, pacemakers, defibrillators, heart pumps, neurostimulators, and implantables). Such
+equipment includes, without limitation, all medical devices identified by the U.S. Food and Drug Administration as Class III devices and
+equivalent classifications outside the U.S.
+Designers are authorized to use, copy and modify any individual TI reference design only in connection with the development of end
+products that include the TI product(s) identified in that reference design. HOWEVER, NO OTHER LICENSE, EXPRESS OR IMPLIED, BY
+ESTOPPEL OR OTHERWISE TO ANY OTHER TI INTELLECTUAL PROPERTY RIGHT, AND NO LICENSE TO ANY TECHNOLOGY OR
+INTELLECTUAL PROPERTY RIGHT OF TI OR ANY THIRD PARTY IS GRANTED HEREIN, including but not limited to any patent right,
+copyright, mask work right, or other intellectual property right relating to any combination, machine, or process in which TI products or
+services are used. Information published by TI regarding third-party products or services does not constitute a license to use such products
+or services, or a warranty or endorsement thereof. Use of the reference design or other items described above may require a license from a
+third party under the patents or other intellectual property of the third party, or a license from TI under the patents or other intellectual
+property of TI.
+TI REFERENCE DESIGNS AND OTHER ITEMS DESCRIBED ABOVE ARE PROVIDED “AS IS” AND WITH ALL FAULTS. TI DISCLAIMS
+ALL OTHER WARRANTIES OR REPRESENTATIONS, EXPRESS OR IMPLIED, REGARDING THE REFERENCE DESIGNS OR USE OF
+THE REFERENCE DESIGNS, INCLUDING BUT NOT LIMITED TO ACCURACY OR COMPLETENESS, TITLE, ANY EPIDEMIC FAILURE
+WARRANTY AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT OF ANY THIRD PARTY INTELLECTUAL PROPERTY RIGHTS.
+TI SHALL NOT BE LIABLE FOR AND SHALL NOT DEFEND OR INDEMNIFY DESIGNERS AGAINST ANY CLAIM, INCLUDING BUT NOT
+LIMITED TO ANY INFRINGEMENT CLAIM THAT RELATES TO OR IS BASED ON ANY COMBINATION OF PRODUCTS AS
+DESCRIBED IN A TI REFERENCE DESIGN OR OTHERWISE. IN NO EVENT SHALL TI BE LIABLE FOR ANY ACTUAL, DIRECT,
+SPECIAL, COLLATERAL, INDIRECT, PUNITIVE, INCIDENTAL, CONSEQUENTIAL OR EXEMPLARY DAMAGES IN CONNECTION WITH
+OR ARISING OUT OF THE REFERENCE DESIGNS OR USE OF THE REFERENCE DESIGNS, AND REGARDLESS OF WHETHER TI
+HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+TI’s standard terms of sale for semiconductor products (http://www.ti.com/sc/docs/stdterms.htm) apply to the sale of packaged integrated
+circuit products. Additional terms may apply to the use or sale of other types of TI products and services.
+Designer will fully indemnify TI and its representatives against any damages, costs, losses, and/or liabilities arising out of Designer’s noncompliance with the terms and provisions of this Notice.IMPORTANT NOTICE
+Mailing Address: Texas Instruments, Post Office Box 655303, Dallas, Texas 75265
+Copyright © 2016, Texas Instruments Incorporated
+
+

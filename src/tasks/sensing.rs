@@ -1,107 +1,50 @@
 //! Async task for the Sensor system.
-//!
-//! ### 📘 Physical Context:
-//! This task is the "Eyes" of the device. It handles:
-//! 1. **ADC Monitoring:** Reading Battery (Vbat), Output (Vout), and Current (Shunt).
-//! 2. **Temperature Estimation:** Calculating real-time coil temp using TCR math.
-//! 3. **Smart Fault Filtering:** To prevent "jittery" shutdowns (where the device
-//!    turns off/on rapidly when the battery is near empty), we use a sample buffer.
-//!    We require 3 consecutive low readings before triggering a shutdown.
 
 use crate::config;
-use crate::power;
 use crate::safety;
 use crate::sensing;
 use crate::state::{DEVICE_STATE, FIRE_HELD, PROBE_REQUEST};
-use crate::types::{SafetyFault, UiState};
+use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
+use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_time::{Duration, Instant, Ticker};
-use embedded_hal_async::i2c::I2c;
 
-/// Main sensing loop. Runs forever.
-pub async fn sensing_task<I: I2c>(mut i2c: I) {
-    // A Ticker ensures a rock-steady 20Hz (50ms) sample rate while firing.
+#[cfg(any(feature = "esp32c6", feature = "stm32"))]
+use esp_hal::{Async, i2c::I2C, peripherals::I2C0};
+
+#[cfg(any(feature = "esp32c6", feature = "stm32"))]
+#[embassy_executor::task]
+pub async fn sensing_task(mut i2c: I2cDevice<'static, NoopRawMutex, I2C<'static, I2C0, Async>>) {
     let mut ticker = Ticker::every(Duration::from_millis(config::SENSING_PERIOD_MS));
     let mut last_probe = Instant::now();
-
-    // Counter for the Battery Low debounce logic.
-    let mut vbat_fault_count = 0;
+    let mut vbat_fault_count = 0u8;
 
     loop {
-        // wait() is non-blocking; this task sleeps until the Fire button is pressed.
         let is_firing = FIRE_HELD.wait().await;
 
         if is_firing {
-            // --- HIGH SPEED SAMPLING MODE ---
-            if let Ok(mut readings) = sensing::perform_sensing(&mut i2c).await {
+            if let Ok(readings) = sensing::perform_sensing(&mut i2c).await {
                 let mut state = DEVICE_STATE.lock().await;
-
-                // 1. Calculate temperature if we are in TC mode and have a cold-res calibration.
-                if state.config.material.is_tc() && state.r_cold_ohm > 0.01 {
-                    readings.coil_temp_c = power::estimate_temp(
-                        readings.coil_resistance_ohm,
-                        state.r_cold_ohm,
-                        state.config.material,
-                    );
-                }
-
-                // 2. Perform Safety Checks.
-                if let Some(fault) = safety::check(&readings, Instant::now()) {
-                    if fault == SafetyFault::BatteryLow {
-                        // 🔍 SMART FILTER: Increment count rather than shutting down instantly.
-                        vbat_fault_count += 1;
-                        if vbat_fault_count >= 3 {
-                            state.fault = Some(fault);
-                        }
-                    } else {
-                        // Short Circuit or Timeout are too dangerous to wait; kill power NOW.
-                        state.fault = Some(fault);
-                    }
-                } else {
-                    // Reset the filter if the battery voltage recovers.
-                    vbat_fault_count = 0;
-                }
-
-                // 3. Update the global state with the new physical data.
-                state.readings = readings;
+                sensing::process_firing_readings(readings, &mut state, &mut vbat_fault_count);
             }
         } else {
-            // --- IDLE / BACKGROUND MODE ---
             let now = Instant::now();
             let force_probe = PROBE_REQUEST.signaled();
+            let current_ui = {
+                let s = DEVICE_STATE.lock().await;
+                s.ui
+            };
 
-            // Check the coil resistance every 2 seconds (or if the user clicked "NEW COIL").
-            if force_probe
-                || now.duration_since(last_probe).as_millis() as u64 > config::COIL_DETECT_PERIOD_MS
-            {
+            if sensing::should_auto_probe(current_ui, last_probe, now, force_probe) {
                 PROBE_REQUEST.reset();
                 last_probe = now;
 
-                // Briefly pulse the DAC and read the ADC.
                 if let Ok(r_cold) = sensing::probe_coil(&mut i2c).await {
                     let mut state = DEVICE_STATE.lock().await;
-                    let prev_fault = state.fault;
-
-                    match safety::evaluate_probe(r_cold) {
-                        Ok(r) => {
-                            // 🔍 AUTO-DETECTION:
-                            // If we didn't have a coil before, but we found one now,
-                            // trigger the "NEW COIL?" prompt for the user.
-                            if prev_fault == Some(SafetyFault::NoCoil) && r > 0.01 {
-                                state.ui = UiState::NewCoilDetected;
-                            }
-                            state.r_cold_ohm = r;
-                            state.fault = None;
-                        }
-                        Err(fault) => {
-                            state.fault = Some(fault);
-                            state.r_cold_ohm = 0.0;
-                        }
-                    }
+                    let probe_result = safety::evaluate_probe(r_cold);
+                    sensing::handle_probe_result(probe_result, &mut state, now);
                 }
             }
         }
-
-        // Yield back to the executor for the remainder of the 50ms period.
         ticker.next().await;
     }
 }

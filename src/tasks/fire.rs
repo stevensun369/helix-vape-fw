@@ -1,46 +1,30 @@
 //! Async task for the Fire Button.
-//!
-//! ### 📘 Physical Context:
-//! Implements the industry-standard "5-Click Lock" pattern.
-//! It watches GPIO5 for rapid presses and toggles the `is_locked` bit in RAM.
 
+use crate::input;
 use crate::log_info;
 use crate::state::{DEVICE_STATE, FIRE_HELD};
 use embassy_time::Instant;
-use embedded_hal_async::digital::Wait;
 
-pub async fn fire_task<P: Wait>(mut pin: P) {
+#[cfg(any(feature = "esp32c6", feature = "stm32"))]
+use esp_hal::gpio::AnyInput;
+
+#[cfg(any(feature = "esp32c6", feature = "stm32"))]
+#[embassy_executor::task]
+pub async fn fire_task(mut pin: AnyInput<'static>) {
     let mut click_count = 0;
     let mut last_click = Instant::now();
 
     loop {
-        // Step 1: Wait for a press (Active High)
-        if let Err(_) = pin.wait_for_high().await {
-            continue;
-        }
-
+        pin.wait_for_high().await;
         let now = Instant::now();
 
-        // --- ACTIVITY TRACKING ---
-        // Every button press resets the 60s Deep Sleep timer.
-        {
-            let mut state = DEVICE_STATE.lock().await;
-            state.last_activity = now;
-        }
-
-        // --- CLICK COUNTING LOGIC (5-Click Lock) ---
-        // If this click is within 500ms of the last one, it counts toward a sequence.
-        if now.duration_since(last_click).as_millis() < 500 {
-            click_count += 1;
-        } else {
-            click_count = 1; // Sequence broken, reset count to 1
-        }
+        let (new_count, is_five_click) = input::process_click(last_click, now, click_count);
+        click_count = new_count;
         last_click = now;
 
-        if click_count >= 5 {
+        if is_five_click {
             let mut state = DEVICE_STATE.lock().await;
-            state.config.is_locked = !state.config.is_locked;
-            state.config_dirty = true; // Signal persistence layer to save to flash
+            input::handle_five_click(&mut state);
             log_info!(
                 "safety: Device {}",
                 if state.config.is_locked {
@@ -50,31 +34,23 @@ pub async fn fire_task<P: Wait>(mut pin: P) {
                 }
             );
             click_count = 0;
-            // Wait for release before continuing
-            let _ = pin.wait_for_low().await;
+            pin.wait_for_low().await;
             continue;
         }
 
-        // --- NORMAL FIRING LOGIC ---
-        // We only allow power if:
-        // 1. There are no safety faults (Short, No Coil, Low Bat).
-        // 2. The device is not in "Pocket Lock" mode.
-        let (can_fire, is_locked) = {
-            let state = DEVICE_STATE.lock().await;
-            (
-                state.fault.is_none() && state.r_cold_ohm > 0.01,
-                state.config.is_locked,
-            )
+        let is_allowed = {
+            let mut state = DEVICE_STATE.lock().await;
+            input::handle_fire_press(&mut state, now)
         };
 
-        if can_fire && !is_locked {
+        if is_allowed {
             FIRE_HELD.signal(true);
-            // Wait for user to release the button
-            let _ = pin.wait_for_low().await;
+            pin.wait_for_low().await;
             FIRE_HELD.signal(false);
+            let mut state = DEVICE_STATE.lock().await;
+            input::handle_fire_release(&mut state, Instant::now());
         } else {
-            // Wait for release even if lockout is active to prevent noise
-            let _ = pin.wait_for_low().await;
+            pin.wait_for_low().await;
         }
     }
 }

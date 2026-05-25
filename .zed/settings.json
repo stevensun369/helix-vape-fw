@@ -1,0 +1,15 @@
+{
+  "lsp": {
+    "rust-analyzer": {
+      "initializationOptions": {
+        "checkOnSave": {
+          "command": "clippy",
+          "extraArgs": ["--all-targets"]
+        },
+        "cargo": {
+          "target": "x86_64-unknown-linux-gnu"
+        }
+      }
+    }
+  }
+}

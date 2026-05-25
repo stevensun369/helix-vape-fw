@@ -26,7 +26,7 @@ pub mod mcp4726 {
         [
             CMD_WRITE_DAC,
             (val >> 4) as u8,          // Byte 2: D11 D10 D9 D8 D7 D6 D5 D4
-            ((val << 4) & 0xF0) as u8, // Byte 3: D3 D2 D1 D0 0 0 0 0
+            ((val << 4) & 0xF0) as u8, // Byte 3: D3  D2  D1 D0 0  0  0  0
         ]
     }
 }
@@ -54,7 +54,7 @@ pub mod ads1015 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "riscv32")))]
 mod tests {
     use super::*;
 
