@@ -1,1 +1,0 @@
-Result<(), <I as embedded_hal::i2c::ErrorType>::Error>

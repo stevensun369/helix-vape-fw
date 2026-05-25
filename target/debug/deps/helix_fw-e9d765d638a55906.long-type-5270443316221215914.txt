@@ -1,5 +1,0 @@
-extern "C" fn(A, B, C, D, E, F, G, H, I, J, K, L) -> Ret
-unsafe extern "C" fn(A, B, C, D, E, F, G, H, I) -> Ret
-unsafe extern "C" fn(A, B, C, D, E, F, G, H, I, J) -> Ret
-unsafe extern "C" fn(A, B, C, D, E, F, G, H, I, J, K) -> Ret
-unsafe extern "C" fn(A, B, C, D, E, F, G, H, I, J, K, L) -> Ret

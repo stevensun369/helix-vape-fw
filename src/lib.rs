@@ -74,7 +74,7 @@ macro_rules! log_error {
 #[cfg(test)]
 mod tests {
     use crate::input;
-    use crate::types::{ButtonEvent, DeviceConfig, DeviceState, SafetyFault, UiState};
+    use crate::types::{ButtonEvent, DeviceConfig, SafetyFault, UiState};
     use embassy_time::{Duration, Instant};
 
     /// 🛠️ SPEC TEST: Pocket Lock State Machine

@@ -1,1 +1,0 @@
-{"rustc":1100337564441796057,"features":"[]","declared_features":"[\"defmt\"]","target":14519073274043579837,"profile":2241668132362809309,"path":18344509974627872415,"deps":[],"local":[{"CheckDepInfo":{"dep_info":"debug/.fingerprint/embassy-net-driver-48a326bb1c52d5b1/dep-lib-embassy_net_driver","checksum":false}}],"rustflags":[],"config":2069994364910194474,"compile_kind":0}

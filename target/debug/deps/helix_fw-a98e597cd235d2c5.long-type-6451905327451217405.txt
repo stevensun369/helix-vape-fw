@@ -1,3 +1,0 @@
-embedded_hal_compat::Reverse<&mut I>: embedded_hal::i2c::I2c
-embassy_embedded_hal::shared_bus::blocking::i2c::I2cDevice<'_, M, BUS>
-embassy_embedded_hal::shared_bus::blocking::i2c::I2cDeviceWithConfig<'_, M, BUS>

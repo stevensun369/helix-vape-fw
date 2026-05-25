@@ -1,3 +1,0 @@
-cargo:rustc-link-search=/home/sunshine/coding/school/microarch/helix_fw/target/debug/build/defmt-81c3bf5155dee92c/out
-cargo:rustc-check-cfg=cfg(c_variadic)
-cargo:rustc-check-cfg=cfg(no_cas)
