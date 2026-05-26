@@ -2,7 +2,10 @@
 
 pub mod config;
 pub mod display;
+pub mod display_buffer;
 pub mod hardware_spec;
+pub mod i2c_arbiter;
+pub mod i2c_bus;
 pub mod input;
 pub mod persist;
 pub mod power;

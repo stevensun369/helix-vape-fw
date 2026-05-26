@@ -32,8 +32,10 @@ graph TD
     end
 
     T_INPUT -- "evaluate_buttons()" --> B_INPUT
-    T_FIRE -- "handle_fire_press() / process_click()" --> B_INPUT
+    T_FIRE -- "is_firing = true/false" --> B_STATE
+    T_SENSE -- "is_probing = true/false" --> B_STATE
     T_SENSE -- "handle_probe_result()" --> B_SENSE
+    T_CTRL -- "Monitors is_firing / is_probing" --> B_STATE
     T_CTRL -- "pid_step() / finalize_puff()" --> B_PWR
     T_PWR -- "evaluate_power_state()" --> B_PWR
 
@@ -44,11 +46,13 @@ graph TD
 ## 🛡️ Security & Safety Measures
 The firmware implements multiple layers of protection to ensure battery and user safety:
 
-1.  **Inverse DAC Scaling:** Mathematically mapped to the TI PMP20410 feedback injection circuit. Higher DAC voltage results in lower output, ensuring the regulator never defaults to maximum power on a logical error.
-2.  **Strict State Lockouts:** Firing is physically blocked by the task level if the UI is in `Locked`, `Measuring`, `NoCoil`, or `NewCoil` states.
-3.  **The "Sequence of Truth":** Resistance calibration (`r_cold_ohm`) is a synchronous handshake. The system stays in a `Measuring` state for 200ms and only transitions to `Idle` (firing allowed) after the value is confirmed in RAM.
-4.  **Hardware Passive Mode:** To save power and reduce I2C noise, background sensing is disabled when no tank is attached. Re-detection requires deliberate user input.
-5.  **Smart Fault Filtering:** Battery low faults require 3 consecutive samples (150ms) to trigger a shutdown, preventing "jittery" resets during high-current voltage sag.
+1.  **Inverse DAC Scaling:** Mathematically mapped to the TI PMP20410 feedback injection circuit. Higher DAC voltage results in lower output, ensuring the regulator never defaults to maximum power on a logical error. Safe idle is ~1.0V (DAC 3723).
+2.  **State-Driven Synchronization:** Firing and probing use a shared-state handshake. The `control_task` only enables the `EN` pin when `is_firing` or `is_probing` is set and verified against safety faults.
+3.  **Strict State Lockouts:** Firing is physically blocked by the logic layer if the UI is in `Locked`, `Measuring`, `NoCoil`, or `NewCoil` states.
+4.  **The "Sequence of Truth":** Resistance calibration (`r_cold_ohm`) is a synchronous handshake. The system stays in a `Measuring` state for 200ms and only transitions to `Idle` after a valid probe is confirmed in RAM.
+5.  **Probe Handshake:** Idle resistance checks (`probe_coil`) briefly signal the `control_task` to enable the `EN` pin, ensuring accurate readings while maintaining the `EN` pin's exclusive ownership by the control task.
+6.  **Smart Fault Filtering:** Battery low faults require 3 consecutive samples (150ms) to trigger a shutdown, preventing "jittery" resets during high-current voltage sag.
+7.  **PID Anti-Windup:** The control loop prevents integral windup at both the power ceiling and the 0V floor, ensuring rapid response and zero overshoot.
 
 ## 💾 Memory & Persistence
 Helix-FW uses a high-reliability storage engine to ensure user settings survive power loss and deep sleep.
@@ -126,3 +130,8 @@ This script executes **34 exhaustive logic tests**, verifying:
 -   **I2C:** Shared bus @ 400kHz.
 -   **Flash:** Internal SPI Flash (Sequential Storage Partition starting @ 2MB).
 -   **Pins:** GPIO4 (EN), GPIO5 (Fire), GPIO0-3 (K1-K4), GPIO6/7 (I2C).
+
+## 🧩 Engineering Notes (2026-05-26)
+The control loop now signals desired DAC codes to a central **I2C arbiter** task, which owns the bus and applies the latest DAC value with priority. Sensing and OLED shutdown are also routed through this arbiter to keep I2C latency predictable under contention.
+
+Deep sleep now uses a request/complete handshake between `power_mgmt_task` and the ESP32 shutdown task, so the system only considers shutdown handled once the sequence begins.

@@ -4,13 +4,17 @@ use sequential_storage::map::{StorageItem, StorageItemError};
 
 #[allow(async_fn_in_trait)]
 pub trait ConfigStore {
+    // Load returns default config if no valid record exists.
     async fn load(&mut self) -> DeviceConfig;
+    // Save persists the config and may erase sectors as needed.
     async fn save(&mut self, config: &DeviceConfig) -> Result<(), ()>;
 }
 
 /// The real implementation using sequential-storage on top of any NorFlash.
 pub struct FlashConfigStore<F: ReadNorFlash> {
+    /// Raw flash storage backend (internal SPI flash).
     pub flash: F,
+    /// Address range used for sequential storage.
     pub range: core::ops::Range<u32>,
 }
 
@@ -38,6 +42,7 @@ impl StorageItem for DeviceConfig {
     type Error = PersistError;
 
     fn serialize_into(&self, buffer: &mut [u8]) -> Result<usize, Self::Error> {
+        // Postcard gives compact, deterministic binary encoding.
         let res = postcard::to_slice(self, buffer)?;
         Ok(res.len())
     }
@@ -46,18 +51,21 @@ impl StorageItem for DeviceConfig {
     where
         Self: Sized,
     {
+        // Returns the object plus how many bytes were consumed.
         let (cfg, remaining) = postcard::take_from_bytes::<DeviceConfig>(buffer)?;
         let consumed = buffer.len() - remaining.len();
         Ok((cfg, consumed))
     }
 
     fn key(&self) -> Self::Key {
+        // Single-key storage: always overwrite the latest config entry.
         CONFIG_KEY
     }
 }
 
 impl<F: ReadNorFlash + embedded_storage::nor_flash::NorFlash> ConfigStore for FlashConfigStore<F> {
     async fn load(&mut self) -> DeviceConfig {
+        // If no config exists or the storage is corrupt, fall back to defaults.
         match sequential_storage::map::fetch_item::<DeviceConfig, _>(
             &mut self.flash,
             self.range.clone(),
@@ -69,6 +77,7 @@ impl<F: ReadNorFlash + embedded_storage::nor_flash::NorFlash> ConfigStore for Fl
     }
 
     async fn save(&mut self, config: &DeviceConfig) -> Result<(), ()> {
+        // Sequential storage appends entries and erases when a sector fills up.
         sequential_storage::map::store_item::<DeviceConfig, _, 4096>(
             &mut self.flash,
             self.range.clone(),

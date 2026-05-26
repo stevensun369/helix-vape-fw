@@ -73,6 +73,7 @@ pub fn check(
 ///
 /// Returns `Ok(resistance)` if valid, or `Err(fault)` if dangerous.
 pub fn evaluate_probe(r_ohm: f32) -> Result<f32, SafetyFault> {
+    // Probe results use the same thresholds as active firing checks.
     if r_ohm < config::SHORT_CIRCUIT_OHM {
         Err(SafetyFault::ShortCircuit)
     } else if r_ohm > config::NO_COIL_OHM {
@@ -142,5 +143,100 @@ mod tests {
     fn test_probe_validation() {
         assert!(evaluate_probe(5.0).is_err());
         assert_eq!(evaluate_probe(0.5).unwrap(), 0.5);
+    }
+
+    #[test]
+    fn test_timeout_fault() {
+        let fire_started = Instant::from_millis(0);
+        let now = Instant::from_millis(config::MAX_FIRE_MS + 1);
+        let readings = SensorReadings {
+            vbat_v: 4.0,
+            coil_resistance_ohm: 0.5,
+            ..Default::default()
+        };
+        assert_eq!(
+            check(&readings, fire_started, now),
+            Some(SafetyFault::Timeout)
+        );
+    }
+
+    #[test]
+    fn test_no_coil_fault() {
+        let now = Instant::from_millis(0);
+        let readings = SensorReadings {
+            vbat_v: 4.0,
+            coil_resistance_ohm: config::NO_COIL_OHM + 0.1,
+            ..Default::default()
+        };
+        assert_eq!(
+            check(&readings, now, now),
+            Some(SafetyFault::NoCoil)
+        );
+    }
+
+    #[test]
+    fn test_probe_threshold_edges() {
+        assert_eq!(
+            evaluate_probe(config::SHORT_CIRCUIT_OHM).unwrap(),
+            config::SHORT_CIRCUIT_OHM
+        );
+        assert_eq!(
+            evaluate_probe(config::NO_COIL_OHM).unwrap(),
+            config::NO_COIL_OHM
+        );
+    }
+
+    // check() uses `>` for timeout, so exactly at MAX_FIRE_MS must NOT fault.
+    #[test]
+    fn test_timeout_exact_boundary() {
+        let fire_start = Instant::from_millis(0);
+        let readings = SensorReadings {
+            vbat_v: 4.0,
+            coil_resistance_ohm: 0.5,
+            ..Default::default()
+        };
+        assert!(
+            check(&readings, fire_start, Instant::from_millis(config::MAX_FIRE_MS)).is_none(),
+            "exact timeout should not yet fault"
+        );
+        assert_eq!(
+            check(
+                &readings,
+                fire_start,
+                Instant::from_millis(config::MAX_FIRE_MS + 1)
+            ),
+            Some(SafetyFault::Timeout)
+        );
+    }
+
+    // Battery low is checked before short circuit — lowest voltage wins.
+    #[test]
+    fn test_fault_priority_battery_over_short() {
+        let now = Instant::from_millis(0);
+        let readings = SensorReadings {
+            vbat_v: 3.0,                  // triggers BatteryLow
+            coil_resistance_ohm: 0.001,   // would trigger ShortCircuit
+            ..Default::default()
+        };
+        assert_eq!(check(&readings, now, now), Some(SafetyFault::BatteryLow));
+    }
+
+    // Once conditions recover the check must return None again.
+    #[test]
+    fn test_fault_recovery() {
+        let now = Instant::from_millis(0);
+        let bad = SensorReadings {
+            vbat_v: 3.0,
+            coil_resistance_ohm: 0.5,
+            ..Default::default()
+        };
+        assert!(check(&bad, now, now).is_some());
+
+        let good = SensorReadings {
+            vbat_v: 4.0,
+            coil_resistance_ohm: 0.5,
+            ..Default::default()
+        };
+        assert!(check(&good, now, now).is_none());
     }
 }

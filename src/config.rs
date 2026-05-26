@@ -44,12 +44,21 @@ pub const VOUT_MIN_V: f32 = 1.0;
 /// The maximum voltage the regulator is allowed to output.
 pub const VOUT_MAX_V: f32 = 10.0;
 
+/// The minimum wattage the UI allows (safety/comfort floor).
+pub const POWER_MIN_W: f32 = 1.0;
+
 /// The hardware's absolute maximum wattage limit.
 /// - Requirement: 80W max to protect inductors and MOSFETs.
 pub const POWER_MAX_W: f32 = 80.0;
 
 /// The amount the wattage changes per button click in the UI.
 pub const WATTS_STEP: f32 = 0.5;
+
+/// Minimum configurable temperature limit (°C).
+pub const TEMP_MIN_C: f32 = 100.0;
+
+/// Maximum configurable temperature limit (°C).
+pub const TEMP_MAX_C: f32 = 315.0;
 
 // ── DAC / Feedback Injection ───────────────────────────────────────────────
 
@@ -83,6 +92,24 @@ pub const COIL_DETECT_PERIOD_MS: u64 = 2_000;
 /// UI refresh rate.
 /// - Frequency: 10Hz (100ms).
 pub const DISPLAY_REFRESH_MS: u64 = 100;
+
+// ── OLED Physical Hardware (SSD1306 GDDRAM — do not change) ───────────────────
+/// Physical columns in SSD1306 GDDRAM (always 128 regardless of orientation).
+pub const OLED_PHYS_COLS: usize = 128;
+/// Physical rows in SSD1306 GDDRAM (always 64 regardless of orientation).
+pub const OLED_PHYS_ROWS: usize = 64;
+/// Raw framebuffer size in bytes (1bpp, matches physical GDDRAM).
+pub const OLED_BUFFER_SIZE: usize = (OLED_PHYS_COLS * OLED_PHYS_ROWS) / 8;
+/// Number of 8-row pages in SSD1306 GDDRAM.
+pub const OLED_PAGE_COUNT: u8 = (OLED_PHYS_ROWS / 8) as u8;
+/// Data chunk size for I2C flushes (kept small for I2C buffer compatibility).
+pub const OLED_CHUNK_BYTES: usize = 16;
+
+// ── OLED Logical Canvas (portrait orientation, 90° CW from hardware) ──────────
+/// Logical display width seen by embedded-graphics (horizontal pixels).
+pub const OLED_WIDTH: usize = 64;
+/// Logical display height seen by embedded-graphics (vertical pixels).
+pub const OLED_HEIGHT: usize = 128;
 
 /// Prevents mechanical "bouncing" from being registered as multiple clicks.
 pub const DEBOUNCE_MS: u64 = 20;
@@ -133,7 +160,8 @@ pub const VOUT_FSR: f32 = 4.096;
 pub const VBAT_FSR: f32 = 4.096;
 
 /// The DAC code sent during an idle "Ohm Check" pulse.
-pub const PROBE_DAC_CODE: u16 = 100;
+/// Inverse mapping: 3723 corresponds to ~1.0V output.
+pub const PROBE_DAC_CODE: u16 = 3723;
 
 /// How long the "Ohm Check" pulse lasts.
 pub const PROBE_PULSE_MS: u64 = 100;
