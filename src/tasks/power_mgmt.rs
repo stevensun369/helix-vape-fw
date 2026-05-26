@@ -5,8 +5,21 @@ use crate::power::{self, PowerAction};
 use crate::state::DEVICE_STATE;
 use embassy_time::{Duration, Instant, Timer};
 
-pub async fn power_mgmt_task<S: ConfigStore>(mut store: S) {
+#[embassy_executor::task]
+pub async fn power_mgmt_task(
+    mut store: crate::persist::FlashConfigStore<esp_storage::FlashStorage>,
+) {
+    // --- INITIAL BOOT LOAD ---
+    // Load persisted settings from Flash and update the global state.
+    let initial_config = store.load().await;
+    {
+        let mut state = DEVICE_STATE.lock().await;
+        state.config = initial_config;
+    }
+
+    // 60 seconds of inactivity allowed before shutdown.
     let timeout = Duration::from_secs(60);
+
     loop {
         let (last_activity, is_dirty, config) = {
             let state = DEVICE_STATE.lock().await;

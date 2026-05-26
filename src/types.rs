@@ -1,9 +1,10 @@
 //! Core data structures and hardware enums.
 
 use crate::config;
+use serde::{Deserialize, Serialize};
 
 /// Supported coil materials for Temperature Control (TC).
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum CoilMaterial {
     Off,
@@ -88,7 +89,7 @@ pub struct PuffData {
 }
 
 /// The settings that a user wants to keep between power cycles.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DeviceConfig {
     pub material: CoilMaterial,

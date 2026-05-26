@@ -26,6 +26,10 @@ micromath            = "2.1"
 static_cell          = "2.1"
 log                  = "0.4"
 critical-section     = "1.2"
+embedded-storage     = "0.3"
+sequential-storage   = "0.4"
+serde                = { version = "1.0", default-features = false, features = ["derive"] }
+postcard             = { version = "1.0", default-features = false }
 
 # Optional Dependencies
 defmt = { version = "0.3", optional = true }
@@ -37,11 +41,15 @@ embassy-stm32 = { version = "0.1", optional = true, features = ["stm32u545re", "
 
 esp-hal = { version = "0.18", optional = true, features = ["esp32c6", "async"] }
 esp-hal-embassy = { version = "0.1", optional = true, features = ["esp32c6"] }
-esp-storage = { version = "0.3", optional = true }
+esp-storage = { version = "0.3", optional = true, features = ["nor-flash"] }
 esp-println = { version = "0.12", optional = true, default-features = false }
 
+[dev-dependencies]
+pollster = { version = "0.3", features = ["macro"] }
+futures  = "0.3"
+
 [features]
-default = []
+default = ["esp32c6"]
 std = ["embassy-time/std", "embassy-sync/std", "critical-section/std", "embassy-time/generic-queue-8"]
 defmt = ["dep:defmt"]
 defmt-rtt = ["dep:defmt-rtt"]

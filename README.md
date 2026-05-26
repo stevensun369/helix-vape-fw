@@ -45,10 +45,39 @@ graph TD
 The firmware implements multiple layers of protection to ensure battery and user safety:
 
 1.  **Inverse DAC Scaling:** Mathematically mapped to the TI PMP20410 feedback injection circuit. Higher DAC voltage results in lower output, ensuring the regulator never defaults to maximum power on a logical error.
-2.  **Strict State Lockouts:** Firing is physically blocked by the task level if the UI is in `Locked`, `Measuring`, or `NewCoil` states.
+2.  **Strict State Lockouts:** Firing is physically blocked by the task level if the UI is in `Locked`, `Measuring`, `NoCoil`, or `NewCoil` states.
 3.  **The "Sequence of Truth":** Resistance calibration (`r_cold_ohm`) is a synchronous handshake. The system stays in a `Measuring` state for 200ms and only transitions to `Idle` (firing allowed) after the value is confirmed in RAM.
 4.  **Hardware Passive Mode:** To save power and reduce I2C noise, background sensing is disabled when no tank is attached. Re-detection requires deliberate user input.
 5.  **Smart Fault Filtering:** Battery low faults require 3 consecutive samples (150ms) to trigger a shutdown, preventing "jittery" resets during high-current voltage sag.
+
+## 💾 Memory & Persistence
+Helix-FW uses a high-reliability storage engine to ensure user settings survive power loss and deep sleep.
+
+### Sequential Storage (Wear Leveling)
+Instead of overwriting the same flash address every time (which kills the hardware), we use **sequential-storage**. New settings are appended to a log. The system only performs a slow "erase" cycle when a full 4KB sector is exhausted.
+
+### Binary Serialization (Postcard)
+We use the **Postcard** format (via `Serde`) to serialize the `DeviceConfig` struct. This is a compact, type-safe binary format that is significantly more efficient than JSON or raw C-struct casting.
+
+```mermaid
+graph LR
+    subgraph "RAM State"
+        A[DeviceConfig Struct]
+    end
+    subgraph "Brain (src/persist.rs)"
+        B[Postcard Serializer]
+    end
+    subgraph "Flash Hardware"
+        C[Sector 1: 0x200000]
+        D[Sector 2: 0x201000]
+    end
+
+    A -->|1. Dirty Bit Set| B
+    B -->|2. Binary Blob| C
+    C -->|3. Append to Log| C
+    C -->|4. If Full, Rotate to| D
+    D -->|5. Erase Old Sector| C
+```
 
 ## 🕹️ Interaction Flow
 How a physical interaction becomes a system action.
@@ -71,10 +100,10 @@ sequenceDiagram
 ## 🔋 Power Management
 ### 60-Second Deep Sleep
 The device enters a zero-power Deep Sleep state after 60 seconds of inactivity.
-1.  **Auto-Save:** Settings (Watts/Material) are committed to NVS Flash before shutdown.
+1.  **Auto-Save:** Settings (Watts/Material) are committed to SPI Flash before shutdown via `power_mgmt_task`.
 2.  **OLED Power Down:** Explicit `0xAE` command is sent to pixels to prevent burn-in.
 3.  **RTC Wakeup:** GPIO5 (Fire Button) is configured as a wake-up source.
-4.  **Cold Start:** Wake-up triggers a hard reset, loading saved settings in ~150ms.
+4.  **Cold Start:** Wake-up triggers a hard reset, loading saved settings from Flash in ~150ms.
 
 ## 🧪 Testing Philosophy
 We use **Test-Driven Development (TDD)**. All logical blocks have matching unit tests that run on the host target (`x86_64`).
@@ -83,10 +112,11 @@ We use **Test-Driven Development (TDD)**. All logical blocks have matching unit 
 ```bash
 ./test.sh
 ```
-This script executes **32 exhaustive logic tests**, verifying:
+This script executes **34 exhaustive logic tests**, verifying:
+-   **Flash Hardening:** A 300-cycle "Torture Test" verifying data survival across multiple sector rotations and erasures.
+-   **Persistence:** Wear-leveling, binary save/load, and config integrity.
 -   **Hierarchical Navigation:** Backward navigation and "Wizard" flow.
 -   **Physics:** TCR temperature estimation and PID anti-windup logic.
--   **Protocols:** Bit-shifted MCP4726 Fast Write packet construction.
 -   **Interrupts:** Handling coil removal during active measurements or menu navigation.
 
 ## 🛠️ Hardware Specification (ESP32-C6)
@@ -94,4 +124,5 @@ This script executes **32 exhaustive logic tests**, verifying:
 -   **ADC:** ADS1015 (12-bit, Differential Current Sensing, Single-ended Vout/Vbat).
 -   **DAC:** MCP4726 (12-bit, Fast Write Protocol).
 -   **I2C:** Shared bus @ 400kHz.
+-   **Flash:** Internal SPI Flash (Sequential Storage Partition starting @ 2MB).
 -   **Pins:** GPIO4 (EN), GPIO5 (Fire), GPIO0-3 (K1-K4), GPIO6/7 (I2C).
