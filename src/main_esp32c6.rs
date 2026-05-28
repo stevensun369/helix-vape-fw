@@ -7,7 +7,6 @@ use esp_backtrace as _;
 
 use embassy_time::{Duration, Timer};
 use esp_hal::{
-    Async,
     clock::{ClockControl, Clocks},
     delay::Delay,
     gpio::{AnyInput, AnyOutput, Io, Level, Pull, RtcPinWithResistors},
